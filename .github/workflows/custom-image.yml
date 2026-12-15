@@ -48,10 +48,6 @@ jobs:
           fetch-depth: 0
           token: ${{ secrets.SYNC_TOKEN }}
 
-      - uses: actions/setup-go@v6
-        with:
-          go-version-file: go.mod
-
       - name: Choose upstream base
         id: base
         env:
@@ -76,10 +72,18 @@ jobs:
           current=$(git rev-parse -q --verify origin/upstream || git merge-base HEAD upstream/develop)
 
           echo "target=$target" >> "$GITHUB_OUTPUT"
+          # Conflict resolution runs Go against the target's go.mod during rebase.
+          go_version=$(git show "$target:go.mod" | awk '$1 == "go" {print $2}')
+          test -n "$go_version"
+          echo "go_version=$go_version" >> "$GITHUB_OUTPUT"
           echo "current=$current" >> "$GITHUB_OUTPUT"
           if [ "$target" != "$current" ] && ! git merge-base --is-ancestor "$target" HEAD; then
             echo "rebase=true" >> "$GITHUB_OUTPUT"
           fi
+
+      - uses: actions/setup-go@v6
+        with:
+          go-version: ${{ steps.base.outputs.go_version }}
 
       - name: Rebase onto upstream
         id: rebase

@@ -31,7 +31,10 @@ resolve_gomod() {
 	git show REBASE_HEAD:go.mod > "$patch_mod"
 	git checkout --ours -- go.mod go.sum
 
-	requirements go.mod > "$ours"
+	# Exclude dependencies already present before the patch, even if the
+	# new upstream has since removed or renamed them.
+	git show REBASE_HEAD^:go.mod > "$ours.parent"
+	{ requirements go.mod; requirements "$ours.parent"; } | sort -u > "$ours"
 	requirements "$patch_mod" > "$theirs"
 
 	# modules the patch added
@@ -55,7 +58,7 @@ resolve_gomod() {
 	go get ./...
 
 	git add go.mod go.sum
-	rm -f "$ours" "$theirs" "$patch_mod"
+	rm -f "$ours" "$ours.parent" "$theirs" "$patch_mod"
 }
 
 if git rebase --onto "$new_base" "$old_base"; then
